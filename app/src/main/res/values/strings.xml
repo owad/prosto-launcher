@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Prosto</string>
+    <string name="search_hint">Szukaj…</string>
+    <string name="empty_hint">Przesuń w górę, przytrzymaj aplikację i wybierz „Dodaj do ekranu głównego”. Przytrzymaj puste miejsce, by dodać widżet albo otworzyć ustawienia.</string>
+    <string name="a11y_label">Prosto</string>
+    <string name="a11y_description">Wyłącza ekran po dwukliku, rozwija powiadomienia gestem w dół i pokazuje krótką przerwę, gdy otwierasz rozpraszającą aplikację. Usługa widzi tylko, która aplikacja jest na wierzchu. Nie czyta treści ekranu i niczego nie wysyła.</string>
+    <string name="pause_question">Czy na pewno tego teraz chcesz?</string>
+    <string name="pause_leave">Nie, wracam</string>
+</resources>

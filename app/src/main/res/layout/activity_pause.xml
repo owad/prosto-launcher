@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pauseRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp">
+
+    <TextView
+        android:id="@+id/pauseApp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:textColor="@color/text"
+        android:textSize="32sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/pause_question"
+        android:textColor="@color/text_dim"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/pauseCountdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:fontFamily="sans-serif-thin"
+        android:gravity="center"
+        android:minEms="2"
+        android:textColor="@color/text"
+        android:textSize="96sp" />
+
+    <TextView
+        android:id="@+id/pauseUsage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textColor="@color/text_dim"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="40dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/pauseLeave"
+            style="@style/PauseButton"
+            android:text="@string/pause_leave" />
+
+        <Button
+            android:id="@+id/pauseOpen"
+            style="@style/PauseButton"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/text_dim"
+            android:visibility="invisible" />
+    </LinearLayout>
+</LinearLayout>
