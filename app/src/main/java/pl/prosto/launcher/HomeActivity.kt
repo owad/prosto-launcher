@@ -671,6 +671,11 @@ class HomeActivity : Activity() {
         }
         val gravity = rowGravity()
         for (view in listOf(clock, date, weather, screenTime)) view.gravity = gravity
+        homeApps.gravity = when (prefs.verticalAlignment) {
+            0 -> Gravity.TOP
+            2 -> Gravity.BOTTOM
+            else -> Gravity.CENTER_VERTICAL
+        }
     }
 
     private fun updateWeather() {

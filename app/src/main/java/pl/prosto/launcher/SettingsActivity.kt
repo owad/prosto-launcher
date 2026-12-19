@@ -97,8 +97,13 @@ class SettingsActivity : Activity() {
             }
         }
         toggle("Tapeta systemowa w tle", prefs.showWallpaper) { prefs.showWallpaper = it }
-        row("Wyrównanie", alignName(prefs.alignment)) {
-            choose("Wyrównanie", listOf(0, 1, 2), prefs.alignment, { alignName(it) }) { prefs.alignment = it }
+        row("Wyrównanie w poziomie", alignName(prefs.alignment)) {
+            choose("Wyrównanie w poziomie", listOf(0, 1, 2), prefs.alignment, { alignName(it) }) { prefs.alignment = it }
+        }
+        row("Wyrównanie w pionie", verticalAlignName(prefs.verticalAlignment)) {
+            choose("Wyrównanie w pionie", listOf(0, 1, 2), prefs.verticalAlignment, { verticalAlignName(it) }) {
+                prefs.verticalAlignment = it
+            }
         }
         row("Przesunięcie w lewo otwiera", appName(prefs.swipeLeft)) {
             pickApp("Przesunięcie w lewo") { prefs.swipeLeft = it }
@@ -350,6 +355,12 @@ class SettingsActivity : Activity() {
         1 -> "Do środka"
         2 -> "Do prawej"
         else -> "Do lewej"
+    }
+
+    private fun verticalAlignName(value: Int): String = when (value) {
+        0 -> "Do góry"
+        2 -> "Do dołu"
+        else -> "Do środka"
     }
 
     private fun appName(key: String?): String =

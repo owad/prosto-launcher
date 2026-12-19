@@ -87,6 +87,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("alignment", 0)
         set(value) = edit { putInt("alignment", value) }
 
+    /** Aplikacje na ekranie głównym: 0 = u góry, 1 = na środku, 2 = na dole. */
+    var verticalAlignment: Int
+        get() = sp.getInt("vertical_alignment", 1)
+        set(value) = edit { putInt("vertical_alignment", value) }
+
     var autoKeyboard: Boolean
         get() = sp.getBoolean("auto_keyboard", true)
         set(value) = edit { putBoolean("auto_keyboard", value) }
