@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Zaplanowane sprawdzanie aktualizacji przeżywa restart telefonu (JobInfo.setPersisted). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- „Tylko przez Wi-Fi”: sprawdzenie, czy sieć jest taryfowana (isActiveNetworkMetered). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:allowBackup="true"
