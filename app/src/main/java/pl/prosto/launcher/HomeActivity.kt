@@ -24,6 +24,7 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -57,6 +58,7 @@ class HomeActivity : Activity() {
     private lateinit var date: TextClock
     private lateinit var weather: TextView
     private lateinit var screenTime: TextView
+    private lateinit var updateLine: TextView
     private lateinit var widgetBox: FrameLayout
     private lateinit var homeApps: LinearLayout
     private lateinit var emptyHint: TextView
@@ -72,6 +74,10 @@ class HomeActivity : Activity() {
     private var pendingWidgetId = -1
     private var lastWeatherAttempt = 0L
     private var listAtTopOnDown = true
+
+    /** Przeciąganie wiersza na ekranie głównym (zmiana kolejności); null, gdy nic nie przeciągamy. */
+    private var drag: HomeDrag? = null
+    private var lastDownRawY = 0f
 
     private val drawerOpen: Boolean get() = drawer.visibility == View.VISIBLE
 
@@ -100,6 +106,7 @@ class HomeActivity : Activity() {
         date = findViewById(R.id.date)
         weather = findViewById(R.id.weather)
         screenTime = findViewById(R.id.screenTime)
+        updateLine = findViewById(R.id.updateLine)
         widgetBox = findViewById(R.id.widgetBox)
         homeApps = findViewById(R.id.homeApps)
         emptyHint = findViewById(R.id.emptyHint)
@@ -184,17 +191,23 @@ class HomeActivity : Activity() {
             }
         })
 
+        updateLine.setOnClickListener { installUpdateNow() }
+
         showWidget()
         loadApps()
+        Updater.refreshState(this)
+        UpdateJobService.schedule(this)
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        gestures.onTouchEvent(ev)
+        // Podczas przeciągania wiersza gesty (lista w górę, powiadomienia) są wyłączone.
+        if (drag == null) gestures.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
 
     override fun onStart() {
         super.onStart()
+        Updater.visibleScreens.incrementAndGet()
         try {
             widgetHost.startListening()
         } catch (e: Exception) {
@@ -210,16 +223,27 @@ class HomeActivity : Activity() {
         }
         updateWeather()
         updateScreenTime()
+        updateUpdateLine()
     }
 
     override fun onStop() {
         super.onStop()
+        Updater.visibleScreens.decrementAndGet()
         try {
             widgetHost.stopListening()
         } catch (e: Exception) {
         }
+        drag?.cancel()
         // Po powrocie z aplikacji zawsze ekran główny, nie lista.
         if (drawerOpen) closeDrawer(animate = false)
+        // Tryb „Instaluj samodzielnie”: aktualizacja, gdy żaden ekran Prosto nie jest widoczny
+        // (ustawienia i przerwa startują przed tym onStop, więc są już policzone).
+        if (prefs.updateMode == Updater.MODE_AUTO && !prefs.updateNeedsConfirm &&
+            Updater.visibleScreens.get() == 0 &&
+            !Updater.isDebugBuild(this) && Updater.readyName(this) != null && !io.isShutdown
+        ) {
+            io.execute { Updater.installReady(applicationContext) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -259,7 +283,9 @@ class HomeActivity : Activity() {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility") // klik obsługuje widok; dotyk tylko podczas przeciągania
     private fun renderHome() {
+        drag?.cancel()
         homeApps.removeAllViews()
         val byKey = apps.associateBy { it.key }
         val entries = prefs.homeApps.mapNotNull { byKey[it] }
@@ -268,10 +294,17 @@ class HomeActivity : Activity() {
             val row = layoutInflater.inflate(R.layout.item_home_app, homeApps, false) as TextView
             row.text = app.label
             row.gravity = gravity
+            row.tag = app.key
             row.setOnClickListener { open(app, it) }
+            // Przytrzymaj i przesuń: zmiana kolejności. Przytrzymaj i puść w miejscu: menu aplikacji.
             row.setOnLongClickListener {
-                homeAppMenu(app)
+                startDrag(row, app)
                 true
+            }
+            row.setOnTouchListener { view, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) lastDownRawY = event.rawY
+                val active = drag
+                if (active != null && active.row === view) active.onTouch(event) else false
             }
             homeApps.addView(row)
         }
@@ -382,6 +415,136 @@ class HomeActivity : Activity() {
             view.text = if (app.isWork) "${app.label}  (praca)" else app.label
             view.gravity = rowGravity()
             return view
+        }
+    }
+
+    // ---------------------------------------------------------------- przeciąganie na ekranie głównym
+
+    private fun startDrag(row: View, app: AppEntry) {
+        if (homeApps.childCount < 2) {
+            homeAppMenu(app)
+            return
+        }
+        row.isPressed = false
+        drag = HomeDrag(row, app, homeApps.indexOfChild(row), lastDownRawY)
+    }
+
+    /**
+     * Jedno przeciąganie: wiersz jedzie za palcem, pozostałe robią mu miejsce.
+     * Puszczenie bez ruchu = menu aplikacji (jak dotąd przy przytrzymaniu).
+     */
+    private inner class HomeDrag(val row: View, val app: AppEntry, val from: Int, val startRawY: Float) {
+        private val count = homeApps.childCount
+        private val tops = IntArray(count) { homeApps.getChildAt(it).top }
+        private val heights = IntArray(count) { homeApps.getChildAt(it).height }
+        private val keys = List(count) { homeApps.getChildAt(it).tag as String }
+        private val slop = ViewConfiguration.get(this@HomeActivity).scaledTouchSlop
+        private var moved = false
+        private var to = from
+
+        init {
+            row.pivotX = when (prefs.alignment) {
+                1 -> row.width / 2f
+                2 -> row.width.toFloat()
+                else -> 0f
+            }
+            row.pivotY = row.height / 2f
+            row.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120).start()
+            forOthers { it.animate().alpha(0.45f).setDuration(120).start() }
+        }
+
+        fun onTouch(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> move(event.rawY)
+                MotionEvent.ACTION_UP -> finish()
+                MotionEvent.ACTION_CANCEL -> cancel()
+            }
+            return true
+        }
+
+        private fun move(rawY: Float) {
+            if (abs(rawY - startRawY) > slop) moved = true
+            val minDy = (tops[0] - tops[from]).toFloat()
+            val maxDy = (tops[count - 1] + heights[count - 1] - tops[from] - heights[from]).toFloat()
+            val dy = (rawY - startRawY).coerceIn(minDy, maxDy)
+            row.translationY = dy
+            val target = Reorder.targetIndex(tops, heights, from, tops[from] + heights[from] / 2f + dy)
+            if (target != to) {
+                to = target
+                val gap = heights[from].toFloat()
+                for (i in 0 until count) {
+                    if (i == from) continue
+                    val shift = when {
+                        from < to && i in (from + 1)..to -> -gap
+                        to < from && i in to until from -> gap
+                        else -> 0f
+                    }
+                    homeApps.getChildAt(i).animate().translationY(shift).setDuration(120).start()
+                }
+            }
+        }
+
+        private fun finish() {
+            drag = null
+            if (!moved) {
+                restore()
+                homeAppMenu(app)
+                return
+            }
+            if (to == from) {
+                restore()
+                return
+            }
+            // Dosuń wiersz na nowe miejsce, zapisz kolejność i narysuj ekran od nowa.
+            val finalDy = if (to > from) {
+                (tops[to] + heights[to] - tops[from] - heights[from]).toFloat()
+            } else {
+                (tops[to] - tops[from]).toFloat()
+            }
+            row.animate().translationY(finalDy).scaleX(1f).scaleY(1f).setDuration(120).withEndAction {
+                if (isDestroyed) return@withEndAction
+                prefs.homeApps = Reorder.reorderHome(prefs.homeApps, keys, from, to)
+                renderHome()
+            }.start()
+        }
+
+        fun cancel() {
+            if (drag === this) drag = null
+            restore()
+        }
+
+        private fun restore() {
+            row.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(120).start()
+            forOthers { it.animate().translationY(0f).alpha(1f).setDuration(120).start() }
+        }
+
+        private fun forOthers(action: (View) -> Unit) {
+            for (i in 0 until homeApps.childCount) {
+                val child = homeApps.getChildAt(i)
+                if (child !== row) action(child)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- aktualizacje
+
+    private fun updateUpdateLine() {
+        val name = Updater.readyName(this)
+        val show = name != null && (prefs.updateMode != Updater.MODE_AUTO || prefs.updateNeedsConfirm)
+        updateLine.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) updateLine.text = "Nowa wersja Prosto $name · dotknij, aby zainstalować"
+    }
+
+    private fun installUpdateNow() {
+        toast("Instaluję aktualizację…")
+        if (io.isShutdown) return
+        io.execute {
+            val started = Updater.installReady(applicationContext)
+            main.post {
+                if (isDestroyed) return@post
+                if (!started) toast(prefs.updateStatus ?: "Nie udało się zainstalować aktualizacji", long = true)
+                updateUpdateLine()
+            }
         }
     }
 
@@ -670,7 +833,7 @@ class HomeActivity : Activity() {
             root.setBackgroundColor(Color.BLACK)
         }
         val gravity = rowGravity()
-        for (view in listOf(clock, date, weather, screenTime)) view.gravity = gravity
+        for (view in listOf(clock, date, weather, screenTime, updateLine)) view.gravity = gravity
         homeApps.gravity = when (prefs.verticalAlignment) {
             0 -> Gravity.TOP
             2 -> Gravity.BOTTOM

@@ -51,8 +51,19 @@ class SettingsActivity : Activity() {
         }.start()
     }
 
+    override fun onStart() {
+        super.onStart()
+        Updater.visibleScreens.incrementAndGet()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Updater.visibleScreens.decrementAndGet()
+    }
+
     override fun onResume() {
         super.onResume()
+        Updater.refreshState(this)
         build() // stan uprawnień mógł się zmienić w ustawieniach systemu
     }
 
@@ -121,9 +132,89 @@ class SettingsActivity : Activity() {
         note(
             "W górę: lista aplikacji · w dół: powiadomienia · w lewo / w prawo: wybrane aplikacje · " +
                 "dwuklik: blokada ekranu · przytrzymaj puste miejsce: widżet, tapeta, ustawienia · " +
-                "przytrzymaj aplikację: jej opcje · dotknij zegara: budzik, daty: kalendarz."
+                "przytrzymaj aplikację: jej opcje · przytrzymaj i przesuń aplikację na ekranie głównym: " +
+                "zmiana kolejności · dotknij zegara: budzik, daty: kalendarz."
         )
-        note("Wersja ${versionName()}")
+
+        section("Aktualizacje")
+        row("Wersja ${Updater.installedVersionName(this)}", prefs.updateStatus ?: "Jeszcze nie sprawdzano") {}
+        if (Updater.isDebugBuild(this)) {
+            note(
+                "To wersja testowa, podpisana innym kluczem niż wydania — nie zaktualizuje się sama. " +
+                    "Odinstaluj ją raz i zainstaluj Prosto z wydań (github.com/owad/prosto-launcher/releases); " +
+                    "potem aktualizacje przyjdą same."
+            )
+        }
+        row("Automatyczne aktualizacje", updateModeSummary()) {
+            choose(
+                "Automatyczne aktualizacje",
+                listOf(Updater.MODE_AUTO, Updater.MODE_ASK, Updater.MODE_OFF),
+                prefs.updateMode,
+                { Updater.modeName(it) },
+            ) {
+                prefs.updateMode = it
+                UpdateJobService.schedule(this)
+            }
+        }
+        toggle("Pobieraj tylko przez Wi-Fi", prefs.updateWifiOnly) {
+            prefs.updateWifiOnly = it
+            UpdateJobService.schedule(this)
+        }
+        if (!packageManager.canRequestPackageInstalls()) {
+            row(
+                "Zezwól na instalowanie aktualizacji",
+                "Bez tej zgody Android przy każdej aktualizacji odeśle do ustawień",
+            ) {
+                startSafely(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            }
+        }
+        row("Sprawdź teraz", null) { checkNow() }
+    }
+
+    private fun updateModeSummary(): String {
+        val mode = prefs.updateMode
+        val base = Updater.modeName(mode)
+        return when {
+            mode == Updater.MODE_OFF -> base
+            mode == Updater.MODE_AUTO && !Updater.silentInstallPossible() ->
+                "$base (na Androidzie 11 i starszym system i tak zapyta) · co 12 h"
+            else -> "$base · sprawdzanie co 12 h"
+        }
+    }
+
+    private fun checkNow() {
+        toast("Sprawdzam…")
+        Thread {
+            val outcome = Updater.checkAndPrepare(applicationContext)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                build()
+                when (outcome) {
+                    is Updater.Outcome.UpToDate -> toast("Masz najnowszą wersję")
+                    is Updater.Outcome.Failed -> toast(outcome.message)
+                    is Updater.Outcome.Ready -> askInstall(outcome)
+                }
+            }
+        }.start()
+    }
+
+    private fun askInstall(ready: Updater.Outcome.Ready) {
+        AlertDialog.Builder(this, HomeActivity.DIALOG_THEME)
+            .setTitle("Nowa wersja ${ready.versionName}")
+            .setMessage(ready.notes.ifBlank { "Zainstalować teraz? Prosto uruchomi się ponownie." })
+            .setPositiveButton("Zainstaluj") { _, _ ->
+                Thread {
+                    val started = Updater.installReady(applicationContext)
+                    runOnUiThread {
+                        if (!started && !isDestroyed) {
+                            toast(prefs.updateStatus ?: "Nie udało się zainstalować")
+                            build()
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Później", null)
+            .show()
     }
 
     // ---------------------------------------------------------------- akcje
@@ -365,13 +456,6 @@ class SettingsActivity : Activity() {
 
     private fun appName(key: String?): String =
         if (key == null) "Nic" else apps.firstOrNull { it.key == key }?.label ?: "…"
-
-    @Suppress("DEPRECATION")
-    private fun versionName(): String = try {
-        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-    } catch (e: Exception) {
-        ""
-    }
 
     private fun dp(value: Int): Int = Ui.dp(this, value)
 

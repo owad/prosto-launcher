@@ -1,9 +1,6 @@
 package pl.prosto.launcher
 
 import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -15,14 +12,14 @@ object Weather {
     fun geocode(city: String): Place? {
         val url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=pl&format=json&name=" +
             URLEncoder.encode(city, "UTF-8")
-        val results = JSONObject(get(url)).optJSONArray("results") ?: return null
+        val results = JSONObject(Http.get(url)).optJSONArray("results") ?: return null
         if (results.length() == 0) return null
         val r = results.getJSONObject(0)
         return Place(r.getString("name"), r.getDouble("latitude"), r.getDouble("longitude"))
     }
 
     /** Surowy JSON prognozy (zapisywany jako cache w ustawieniach). */
-    fun fetch(lat: Double, lon: Double): String = get(
+    fun fetch(lat: Double, lon: Double): String = Http.get(
         String.format(
             Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
@@ -72,18 +69,5 @@ object Weather {
         95 -> "burza"
         96, 99 -> "burza z gradem"
         else -> "—"
-    }
-
-    private fun get(url: String): String {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
-        connection.setRequestProperty("User-Agent", "Prosto-Launcher")
-        try {
-            if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
     }
 }

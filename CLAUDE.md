@@ -9,3 +9,8 @@
   środowisku „Android launcher (Android SDK)” (dostęp do dl.google.com); GitHub Actions buduje APK przy każdym pushu.
 - Usługa dostępności (`FocusService`) dostaje tylko zdarzenia zmiany okna, `canRetrieveWindowContent="false"` — nie rozszerzaj
   jej uprawnień bez prośby.
+- Aktualizacje: wydania z CI (push na `main` → `v<GITHUB_RUN_NUMBER>`, `prosto.apk` + `version.json`). Klucz wydań wyłącznie
+  w sekretach Actions (`PROSTO_KEYSTORE_B64`, `PROSTO_KEYSTORE_PASSWORD`, alias `prosto`) — nigdy nie commituj klucza ani nie
+  zmieniaj go (zepsuje aktualizacje u właściciela). Repo musi być publiczne, bo telefon pobiera wydania bez logowania.
+- Push na `main` = nowe wydanie, które telefon właściciela może zainstalować sam. Na `main` trafia tylko kod, który przeszedł
+  `./gradlew testDebugUnitTest assembleDebug lintDebug`; większe zmiany najpierw na gałęzi.
