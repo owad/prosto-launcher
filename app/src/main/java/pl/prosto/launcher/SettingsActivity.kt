@@ -153,12 +153,20 @@ class SettingsActivity : Activity() {
                 { Updater.modeName(it) },
             ) {
                 prefs.updateMode = it
-                UpdateJobService.schedule(this)
+                try {
+                    UpdateJobService.schedule(this)
+                } catch (e: Exception) {
+                    // Błąd planowania aktualizacji nie może zamknąć ekranu.
+                }
             }
         }
         toggle("Pobieraj tylko przez Wi-Fi", prefs.updateWifiOnly) {
             prefs.updateWifiOnly = it
-            UpdateJobService.schedule(this)
+            try {
+                UpdateJobService.schedule(this)
+            } catch (e: Exception) {
+                // Błąd planowania aktualizacji nie może zamknąć ekranu.
+            }
         }
         if (!packageManager.canRequestPackageInstalls()) {
             row(

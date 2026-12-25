@@ -196,7 +196,11 @@ class HomeActivity : Activity() {
         showWidget()
         loadApps()
         Updater.refreshState(this)
-        UpdateJobService.schedule(this)
+        try {
+            UpdateJobService.schedule(this)
+        } catch (e: Exception) {
+            // Błąd planowania aktualizacji nie może zamknąć ekranu.
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
