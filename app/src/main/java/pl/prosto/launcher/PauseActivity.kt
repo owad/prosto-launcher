@@ -106,6 +106,16 @@ class PauseActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = goHome()
 
+    override fun onStart() {
+        super.onStart()
+        Updater.visibleScreens.incrementAndGet()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Updater.visibleScreens.decrementAndGet()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(tickRunnable)
         super.onDestroy()

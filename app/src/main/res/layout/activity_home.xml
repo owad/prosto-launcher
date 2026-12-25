@@ -36,6 +36,15 @@
             style="@style/HomeInfo"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/updateLine"
+            style="@style/HomeInfo"
+            android:background="?android:attr/selectableItemBackground"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/text"
+            android:visibility="gone" />
+
         <FrameLayout
             android:id="@+id/widgetBox"
             android:layout_width="match_parent"

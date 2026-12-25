@@ -104,6 +104,38 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("double_tap_lock", true)
         set(value) = edit { putBoolean("double_tap_lock", value) }
 
+    /** Updater.MODE_OFF / MODE_ASK / MODE_AUTO. */
+    var updateMode: Int
+        get() = sp.getInt("update_mode", Updater.MODE_AUTO)
+        set(value) = edit { putInt("update_mode", value) }
+
+    var updateWifiOnly: Boolean
+        get() = sp.getBoolean("update_wifi_only", true)
+        set(value) = edit { putBoolean("update_wifi_only", value) }
+
+    var updateLastCheck: Long
+        get() = sp.getLong("update_last_check", 0L)
+        set(value) = edit { putLong("update_last_check", value) }
+
+    /** Ostatni komunikat o aktualizacjach (pokazywany w ustawieniach). */
+    var updateStatus: String?
+        get() = sp.getString("update_status", null)
+        set(value) = edit { putString("update_status", value) }
+
+    /** Kod pobranej, jeszcze niezainstalowanej wersji (−1 = brak). */
+    var updateReadyCode: Long
+        get() = sp.getLong("update_ready_code", -1L)
+        set(value) = edit { putLong("update_ready_code", value) }
+
+    var updateReadyName: String?
+        get() = sp.getString("update_ready_name", null)
+        set(value) = edit { putString("update_ready_name", value) }
+
+    /** System poprosił o potwierdzenie instalacji — pokaż napis na ekranie głównym. */
+    var updateNeedsConfirm: Boolean
+        get() = sp.getBoolean("update_needs_confirm", false)
+        set(value) = edit { putBoolean("update_needs_confirm", value) }
+
     var widgetId: Int
         get() = sp.getInt("widget_id", -1)
         set(value) = edit { putInt("widget_id", value) }
